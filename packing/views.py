@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -32,9 +33,10 @@ def trip_create(request):
     form = TripForm(request.POST or None)
     if request.method == "POST":
         if form.is_valid():
-            trip = form.save(commit=False)
-            trip.user = request.user
-            trip.save()
+            with transaction.atomic():
+                trip = form.save(commit=False)
+                trip.user = request.user
+                trip.save()
             messages.success(request, f"Trip to {trip.destination} created.")
             return redirect("packing:trip_list")
         messages.error(request, "Please fix the errors below.")
@@ -51,7 +53,8 @@ def trip_edit(request, pk):
     form = TripForm(request.POST or None, instance=trip)
     if request.method == "POST":
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, "Trip updated.")
             return redirect("packing:trip_list")
         messages.error(request, "Please fix the errors below.")
@@ -67,7 +70,8 @@ def trip_delete(request, pk):
     trip = get_object_or_404(Trip, pk=pk, user=request.user)
     if request.method == "POST":
         destination = trip.destination
-        trip.delete()
+        with transaction.atomic():
+            trip.delete()
         messages.success(request, f"Trip to {destination} deleted.")
         return redirect("packing:trip_list")
     return render(request, "packing/confirm_delete.html", {
@@ -82,7 +86,7 @@ def trip_delete(request, pk):
 
 def _annotated_lists(queryset):
     """Adds item_total and item_packed in one query (avoids slow per-row counts)."""
-    return queryset.select_related("trip").annotate(
+    return queryset.select_related("trip", "trip__trip_type").annotate(
         item_total=Count("items"),
         item_packed=Count("items", filter=Q(items__is_packed=True)),
     )
@@ -99,9 +103,10 @@ def list_create(request):
     form = PackingListForm(request.POST or None, user=request.user)
     if request.method == "POST":
         if form.is_valid():
-            plist = form.save(commit=False)
-            plist.user = request.user
-            plist.save()
+            with transaction.atomic():
+                plist = form.save(commit=False)
+                plist.user = request.user
+                plist.save()
             messages.success(request, f"List “{plist.name}” created. Add your first items below.")
             return redirect("packing:list_detail", pk=plist.pk)
         messages.error(request, "Please fix the errors below.")
@@ -115,10 +120,14 @@ def list_create(request):
 @role_required(TRAVELER, ADMIN)
 def list_detail(request, pk):
     if request.user.role == ADMIN:
-        plist = get_object_or_404(PackingList.objects.select_related("user", "trip"), pk=pk)
+        plist = get_object_or_404(
+            PackingList.objects.select_related("user", "trip", "trip__trip_type"), pk=pk
+        )
     else:
         plist = get_object_or_404(
-            PackingList.objects.select_related("user", "trip"), pk=pk, user=request.user
+            PackingList.objects.select_related("user", "trip", "trip__trip_type"),
+            pk=pk,
+            user=request.user,
         )
     is_owner = plist.user_id == request.user.id
 
@@ -127,9 +136,10 @@ def list_detail(request, pk):
         form = ListItemForm(request.POST or None, packing_list=plist)
         if request.method == "POST":
             if form.is_valid():
-                item = form.save(commit=False)
-                item.packing_list = plist
-                item.save()
+                with transaction.atomic():
+                    item = form.save(commit=False)
+                    item.packing_list = plist
+                    item.save()
                 messages.success(request, f"{item.name} added to the list.")
                 return redirect("packing:list_detail", pk=plist.pk)
             messages.error(request, "Could not add the item. Check the errors below.")
@@ -157,7 +167,8 @@ def list_edit(request, pk):
     form = PackingListForm(request.POST or None, instance=plist, user=request.user)
     if request.method == "POST":
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, "Packing list updated.")
             return redirect("packing:list_detail", pk=plist.pk)
         messages.error(request, "Please fix the errors below.")
@@ -173,7 +184,8 @@ def list_delete(request, pk):
     plist = get_object_or_404(PackingList, pk=pk, user=request.user)
     if request.method == "POST":
         name = plist.name
-        plist.delete()
+        with transaction.atomic():
+            plist.delete()
         messages.success(request, f"List “{name}” deleted.")
         return redirect("packing:list_index")
     return render(request, "packing/confirm_delete.html", {
@@ -194,7 +206,8 @@ def item_edit(request, pk):
     form = ListItemForm(request.POST or None, instance=item, packing_list=item.packing_list)
     if request.method == "POST":
         if form.is_valid():
-            form.save()
+            with transaction.atomic():
+                form.save()
             messages.success(request, "Item updated.")
             return redirect("packing:list_detail", pk=item.packing_list_id)
         messages.error(request, "Please fix the errors below.")
@@ -209,8 +222,9 @@ def item_edit(request, pk):
 @require_POST
 def item_toggle(request, pk):
     item = get_object_or_404(ListItem, pk=pk, packing_list__user=request.user)
-    item.is_packed = not item.is_packed
-    item.save(update_fields=["is_packed"])
+    with transaction.atomic():
+        item.is_packed = not item.is_packed
+        item.save(update_fields=["is_packed"])
     return redirect("packing:list_detail", pk=item.packing_list_id)
 
 
@@ -219,7 +233,8 @@ def item_toggle(request, pk):
 def item_delete(request, pk):
     item = get_object_or_404(ListItem, pk=pk, packing_list__user=request.user)
     list_pk, name = item.packing_list_id, item.name
-    item.delete()
+    with transaction.atomic():
+        item.delete()
     messages.success(request, f"{name} removed from the list.")
     return redirect("packing:list_detail", pk=list_pk)
 
