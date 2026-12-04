@@ -15,14 +15,16 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.shortcuts import redirect
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
+    path("packing/", include("packing.urls")),
     path("", lambda request: redirect("accounts:dashboard")),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-
+    # Serves uploaded profile photos with or without DEBUG (fine for a single-server setup)
+    re_path(r"^media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+]
