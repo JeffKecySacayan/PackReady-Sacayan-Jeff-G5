@@ -38,10 +38,25 @@ class Trip(models.Model):
 
     class Meta:
         ordering = ["start_date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="trip_end_date_gte_start_date",
+            )
+        ]
 
     def clean(self):
+        super().clean()
+        if self.destination:
+            self.destination = self.destination.strip()
+            if not self.destination:
+                raise ValidationError({"destination": "Destination cannot be blank."})
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            raise ValidationError("End date cannot be before the start date.")
+            raise ValidationError({"end_date": "End date cannot be before the start date."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.destination} ({self.start_date})"
@@ -60,6 +75,23 @@ class PackingList(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "name"],
+                name="unique_packing_list_name_per_user",
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.name:
+            self.name = self.name.strip()
+            if not self.name:
+                raise ValidationError({"name": "Packing list name cannot be blank."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     @property
     def total_items(self):
@@ -90,6 +122,25 @@ class ListItem(models.Model):
 
     class Meta:
         ordering = ["is_packed", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1),
+                name="listitem_quantity_gte_1",
+            )
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.name:
+            self.name = self.name.strip()
+            if not self.name:
+                raise ValidationError({"name": "Item name cannot be blank."})
+        if self.quantity is not None and self.quantity < 1:
+            raise ValidationError({"quantity": "Quantity must be at least 1."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} x{self.quantity}"

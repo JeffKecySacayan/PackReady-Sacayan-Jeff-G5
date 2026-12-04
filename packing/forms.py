@@ -20,11 +20,15 @@ class TripForm(BootstrapFormMixin, forms.ModelForm):
         widgets = {"start_date": DateInput(), "end_date": DateInput()}
 
     def clean_destination(self):
-        return self.cleaned_data["destination"].strip()
+        destination = (self.cleaned_data.get("destination") or "").strip()
+        if not destination:
+            raise forms.ValidationError("Destination is required.")
+        return destination
 
     def clean(self):
         cleaned = super().clean()
-        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        start = cleaned.get("start_date")
+        end = cleaned.get("end_date")
         if start and end and end < start:
             self.add_error("end_date", "End date cannot be before the start date.")
         return cleaned
@@ -42,13 +46,21 @@ class PackingListForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["trip"].empty_label = "No trip yet"
 
     def clean_name(self):
-        name = self.cleaned_data["name"].strip()
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Packing list name is required.")
         duplicates = PackingList.objects.filter(user=self.user, name__iexact=name)
         if self.instance.pk:
             duplicates = duplicates.exclude(pk=self.instance.pk)
         if duplicates.exists():
             raise forms.ValidationError("You already have a packing list with this name.")
         return name
+
+    def clean_trip(self):
+        trip = self.cleaned_data.get("trip")
+        if trip and trip.user_id != self.user.pk:
+            raise forms.ValidationError("You can only link your own trips.")
+        return trip
 
 
 class ListItemForm(BootstrapFormMixin, forms.ModelForm):
@@ -62,7 +74,9 @@ class ListItemForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["category"].empty_label = "No category"
 
     def clean_name(self):
-        name = self.cleaned_data["name"].strip()
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Item name is required.")
         duplicates = ListItem.objects.filter(packing_list=self.packing_list, name__iexact=name)
         if self.instance.pk:
             duplicates = duplicates.exclude(pk=self.instance.pk)
@@ -71,7 +85,9 @@ class ListItemForm(BootstrapFormMixin, forms.ModelForm):
         return name
 
     def clean_quantity(self):
-        quantity = self.cleaned_data["quantity"]
+        quantity = self.cleaned_data.get("quantity")
+        if quantity is None or quantity < 1:
+            raise forms.ValidationError("Quantity must be at least 1.")
         if quantity > 99:
             raise forms.ValidationError("Quantity cannot be more than 99.")
         return quantity
