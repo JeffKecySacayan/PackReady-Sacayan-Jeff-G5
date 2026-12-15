@@ -225,8 +225,9 @@ def item_toggle(request, pk):
     with transaction.atomic():
         item.is_packed = not item.is_packed
         item.save(update_fields=["is_packed"])
+    state = "packed" if item.is_packed else "not packed"
+    messages.success(request, f"{item.name} marked as {state}.")
     return redirect("packing:list_detail", pk=item.packing_list_id)
-
 
 @role_required(TRAVELER)
 @require_POST
