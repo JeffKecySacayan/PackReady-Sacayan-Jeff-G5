@@ -1,4 +1,5 @@
 from django import forms
+from django.utils import timezone
 
 from accounts.forms import BootstrapFormMixin
 
@@ -31,6 +32,9 @@ class TripForm(BootstrapFormMixin, forms.ModelForm):
         end = cleaned.get("end_date")
         if start and end and end < start:
             self.add_error("end_date", "End date cannot be before the start date.")
+        # Only enforce "not in the past" when the start date is new or changed
+        if start and "start_date" in self.changed_data and start < timezone.localdate():
+            self.add_error("start_date", "Start date cannot be in the past.")
         return cleaned
 
 
