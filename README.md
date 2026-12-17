@@ -63,3 +63,16 @@ with photo upload. Passwords are hashed with Django's built-in authentication.
 
 `main` holds stable code only. Work happens on `feature/*` branches, which are merged
 into `develop` through pull requests, and `develop` is merged into `main` for each increment.
+
+## Running the tests
+
+With the virtual environment active and your `.env` filled in, run:
+
+```
+python manage.py test
+```
+
+- There are 38 automated tests covering trips, packing lists, list items, registration, login, roles and the profile page.
+- Django creates a separate test database named `test_postgres` on the same Supabase server, so your real data is never touched. The first run can take a few minutes because the database is remote.
+- The test database is kept between runs (see `config/test_runner.py`), so later runs reuse it.
+- A successful run ends with `Ran 38 tests` and `OK`.
