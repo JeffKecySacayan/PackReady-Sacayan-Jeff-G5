@@ -132,4 +132,6 @@ MAILERS = {
     },
 }
 
+TEST_RUNNER = "config.test_runner.KeepDbRunner"
+
 
