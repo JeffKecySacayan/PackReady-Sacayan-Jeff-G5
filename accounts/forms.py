@@ -1,10 +1,14 @@
+import os
 import re
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.core.files.uploadedfile import UploadedFile
 
 from .models import User
 
+MAX_PHOTO_SIZE = 2 * 1024 * 1024  # 2 MB
+ALLOWED_PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 class BootstrapFormMixin:
     """Adds Bootstrap classes to every field widget."""
@@ -66,3 +70,14 @@ class ProfileForm(BootstrapFormMixin, forms.ModelForm):
         if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("This email is already in use.")
         return email
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get("profile_photo")
+        # Only check new uploads; an unchanged photo may not exist on this computer
+        if isinstance(photo, UploadedFile):
+            if photo.size > MAX_PHOTO_SIZE:
+                raise forms.ValidationError("The photo must be 2 MB or smaller.")
+            extension = os.path.splitext(photo.name)[1].lower()
+            if extension not in ALLOWED_PHOTO_EXTENSIONS:
+                raise forms.ValidationError("Upload a JPG, PNG or WEBP image.")
+        return photo

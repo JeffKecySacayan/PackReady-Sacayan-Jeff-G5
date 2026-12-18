@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found · PackReady{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-center align-items-center" style="min-height: 70vh;">
+  <div class="card shadow-sm text-center p-4" style="max-width: 460px; width: 100%;">
+    <div class="card-body">
+      <h1 class="display-4 fw-bold text-dark mb-2">404</h1>
+      <h4 class="mb-3">Page Not Found</h4>
+      <p class="text-muted mb-4">
+        The page or record you are looking for doesn't exist or may have been moved.
+      </p>
+      <a href="{% url 'accounts:dashboard' %}" class="btn btn-dark px-4">
+        Back to Dashboard
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
